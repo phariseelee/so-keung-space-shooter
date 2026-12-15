@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070b20">
+<title>傻強太空射擊</title>
+<style>
+  :root{color-scheme:dark;--ink:#f4f4ff;--muted:#a8b2d8;--cyan:#62f5ff;--pink:#ff62b7;--panel:rgba(13,20,50,.84)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#070b20;color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}
+  body{min-height:100dvh;display:flex;justify-content:center;align-items:center;padding:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 15%,#18234e 0,#0a102c 43%,#050817 100%)}
+  button{font:inherit;color:inherit}
+  .game{width:min(100%,520px);display:flex;flex-direction:column;align-items:stretch;gap:8px}
+  .heading{display:flex;justify-content:space-between;align-items:center;padding:0 3px}
+  h1{font-size:clamp(17px,4.5vw,23px);line-height:1.15;margin:0;font-weight:900;letter-spacing:.04em}
+  h1 span{color:var(--cyan);text-shadow:0 0 15px #62f5ff80}
+  .sound{border:1px solid #536491;background:#151e40;border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .hud{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:5px}
+  .stat{min-width:0;background:var(--panel);border:1px solid #34436e;border-radius:9px;padding:6px 8px;font-size:11px;color:var(--muted)}
+  .stat b{display:block;color:var(--ink);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .life{color:#ff709b!important;letter-spacing:2px}
+  .arena{position:relative;width:min(100%,480px,calc((100dvh - 180px)*.6));align-self:center;aspect-ratio:3/5;overflow:hidden;border:1px solid #556a9d;border-radius:13px;background:#070c23;box-shadow:0 0 34px #1f55a550, inset 0 0 24px #17244a}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .bossbar{position:absolute;top:10px;left:12%;width:76%;height:11px;background:#27132b;border:1px solid #ff7ec2;border-radius:8px;overflow:hidden;display:none}
+  .bossbar span{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff4b8e,#ffd05b);transition:width .12s}
+  .touch-bomb{display:none;position:absolute;right:13px;bottom:15px;width:60px;height:60px;border-radius:50%;border:2px solid #ffce63;background:#552638dc;color:#ffe49e;font-weight:900;box-shadow:0 0 18px #ff8a45a0;touch-action:manipulation}
+  .touch-bomb:active,.primary:active{transform:scale(.96)}
+  .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:22px;background:#05091bcc;text-align:center}
+  .overlay[hidden]{display:none}
+  .card{max-width:330px}
+  .card .eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:.22em}
+  .card h2{font-size:clamp(26px,8vw,40px);margin:7px 0 9px;line-height:1.08;text-shadow:0 0 20px #ff62b766}
+  .card p{color:#d0d7ef;font-size:14px;line-height:1.7;margin:8px 0 17px}
+  .primary{border:0;border-radius:24px;padding:11px 26px;background:linear-gradient(100deg,#36dce9,#a474ff);color:#071126;font-weight:900;cursor:pointer;box-shadow:0 5px 22px #4bdce955}
+  .hint{color:var(--muted);font-size:11px;margin-top:12px}
+  .footer{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#aab4d6;font-size:11px;padding:0 3px}
+  .keys{white-space:nowrap}
+  @media(max-height:650px){body{padding:5px}.game{gap:4px}.heading h1{font-size:17px}.stat{padding:3px 6px}.stat b{font-size:12px}.arena{width:min(100%,calc((100dvh - 126px)*.6))}.footer{font-size:10px}}
+  @media(pointer:coarse){.touch-bomb{display:block}.keys{display:none}}
+</style>
+</head>
+<body>
+<main class="game">
+  <header class="heading"><h1>傻強<span>太空射擊</span></h1><button class="sound" id="soundBtn" type="button" aria-label="切換音效">♫ 音效：開</button></header>
+  <section class="hud" aria-label="遊戲狀態">
+    <div class="stat">分數<b id="score">0</b></div><div class="stat">最高分<b id="high">0</b></div>
+    <div class="stat">波次<b id="wave">1</b></div><div class="stat">生命<b id="lives" class="life">♥ ♥ ♥</b></div>
+  </section>
+  <div class="arena" id="arena">
+    <canvas id="gameCanvas" width="480" height="800" aria-label="傻強太空射擊遊戲畫面"></canvas>
+    <div class="bossbar" id="bossbar" aria-label="Boss血量"><span id="bossFill"></span></div>
+    <button class="touch-bomb" id="bombBtn" type="button" aria-label="使用炸彈">B<br><small id="bombCount">2</small></button>
+    <div class="overlay" id="overlay">
+      <div class="card"><div class="eyebrow">宇宙保安隊・緊急出動</div><h2 id="overlayTitle">傻強出擊！</h2>
+        <p id="overlayText">外星啫喱大軍入侵！駕駛戰機守住銀河，接住道具升級武器，逢第 5 波迎戰啫喱母艦。</p>
+        <button class="primary" id="startBtn" type="button">開始遊戲</button>
+        <div class="hint">電腦：方向鍵 / WASD 移動・J / 空白鍵射擊・B 炸彈・P 暫停</div>
+      </div>
+    </div>
+  </div>
+  <footer class="footer"><span id="status">準備就緒，傻強！</span><span class="keys">R 重開　M 靜音</span></footer>
+</main>
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+  const ui = {score:$("score"),high:$("high"),wave:$("wave"),lives:$("lives"),overlay:$("overlay"),title:$("overlayTitle"),text:$("overlayText"),start:$("startBtn"),status:$("status"),bossbar:$("bossbar"),bossFill:$("bossFill"),bombCount:$("bombCount"),sound:$("soundBtn")};
+  const W=480,H=800;
+  const keys=new Set();
+  const stars=Array.from({length:105},()=>({x:Math.random()*W,y:Math.random()*H,r:.5+Math.random()*1.7,s:.35+Math.random()*1.6,a:.25+Math.random()*.7}));
+  let state="ready",lastTime=0,score=0,high=0,wave=1,lives=3,bombs=2,weapon=1,muted=false,audio=null,shake=0,starOffset=0,spawnTimer=0,spawnLeft=0,betweenTimer=0,boss=null,bossSpawnTimer=0,screenFlash=0;
+  let player,shots=[],enemyShots=[],enemies=[],items=[],particles=[],bombRings=[];
+  try { high=Number(localStorage.getItem("soKeungHighScore"))||0; } catch (_) { high=0; }
+  ui.high.textContent=high;
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function sound(freq=440,duration=.07,type="sine",volume=.035){
+    if(muted)return;
+    try { if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)(); if(audio.state==="suspended")audio.resume();
+      const osc=audio.createOscillator(),gain=audio.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.55),audio.currentTime+duration);gain.gain.setValueAtTime(volume,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(audio.currentTime+duration);
+    } catch (_) { /* Audio may be unavailable; gameplay remains unaffected. */ }
+  }
+  function updateHud(){ui.score.textContent=score.toLocaleString("zh-Hant");ui.high.textContent=high.toLocaleString("zh-Hant");ui.wave.textContent=String(wave);ui.lives.textContent=lives>0?Array.from({length:3},(_,i)=>i<lives?"♥":"♡").join(" "):"—";ui.bombCount.textContent=String(bombs);}
+  function reset(){
+    score=0;wave=1;lives=3;bombs=2;weapon=1;shake=0;screenFlash=0;
+    player={x:W/2,y:H-95,r:19,speed:5.2,cooldown:0,invuln:0,shield:0,targetX:null,targetY:null};
+    shots=[];enemyShots=[];enemies=[];items=[];particles=[];bombRings=[];boss=null;betweenTimer=0;
+    beginWave();updateHud();
+  }
+  function beginWave(){
+    spawnLeft=wave%5===0?0:Math.min(5+wave,14);spawnTimer=1;bossSpawnTimer=wave%5===0?1.1:0;
+    ui.status.textContent=wave%5===0?"警告：大型敵艦接近！":`第 ${wave} 波：敵機接近`;
+  }
+  function startGame(){reset();state="running";ui.overlay.hidden=true;lastTime=performance.now();sound(600,.12,"triangle");}
+  function pauseGame(){if(state==="running"){state="paused";showOverlay("暫停中","休息一下，傻強。準備好就繼續守護銀河！","繼續遊戲");ui.status.textContent="遊戲已暫停";}else if(state==="paused"){state="running";ui.overlay.hidden=true;lastTime=performance.now();}}
+  function showOverlay(title,text,button){ui.title.textContent=title;ui.text.textContent=text;ui.start.textContent=button;ui.overlay.hidden=false;}
+  function gameOver(){state="over";if(score>high){high=score;try{localStorage.setItem("soKeungHighScore",String(high));}catch(_){}}
+    updateHud();showOverlay("任務完結","傻強今次得分 "+score.toLocaleString("zh-Hant")+" 分。銀河會記住你嘅英勇！","再玩一次");ui.status.textContent="戰機已返航";sound(130,.4,"sawtooth",.06);}
+  function addParticle(x,y,color,n=8,power=3){
+    for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=rand(.5,power);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.25,.7),max:.7,r:rand(1.5,4),color});}
+  }
+  function makeEnemy(){
+    const roll=Math.random(),type=roll<.47?"jelly":roll<.79?"saucer":"gunship";
+    const config={jelly:{hp:1,score:100,r:18,color:"#69f6c6",vy:rand(1.2,2),vx:0},saucer:{hp:2,score:180,r:22,color:"#c185ff",vy:rand(.55,1),vx:rand(1.2,2)},gunship:{hp:4,score:320,r:25,color:"#ff8d71",vy:.62,vx:rand(.55,1)} }[type];
+    enemies.push({type,x:rand(40,W-40),y:-35,r:config.r,hp:config.hp,maxHp:config.hp,score:config.score,color:config.color,vy:config.vy,vx:config.vx,phase:rand(0,6),fire:rand(1,2.2),age:0});
+  }
+  function makeBoss(){boss={x:W/2,y:-110,r:83,hp:440+wave*45,maxHp:440+wave*45,vx:1.45+wave*.04,fire:.7,phase:0};enemies=[];enemyShots=[];ui.bossbar.style.display="block";ui.status.textContent="啫喱母艦現身！";sound(90,.5,"sawtooth",.07);}
+  function firePlayer(){
+    const y=player.y-21;
+    if(weapon===1)shots.push({x:player.x,y,r:5,vy:-10,damage:1});
+    else if(weapon===2){shots.push({x:player.x-10,y,r:5,vy:-10,damage:1},{x:player.x+10,y,r:5,vy:-10,damage:1});}
+    else {[-.24,0,.24].forEach(a=>shots.push({x:player.x,y,r:5,vx:Math.sin(a)*4,vy:-9.5,damage:1}));}
+    sound(weapon===3?760:560,.045,"square",.014);
+  }
+  function shootEnemy(e){
+    const aim=Math.atan2(player.y-e.y,player.x-e.x),speed=e.type==="gunship"?3.1:2.5;
+    enemyShots.push({x:e.x,y:e.y+e.r*.5,vx:Math.cos(aim)*speed,vy:Math.sin(aim)*speed,r:5,color:e.color});
+  }
+  function damagePlayer(){
+    if(player.invuln>0||player.shield>0)return;
+    lives--;player.invuln=1.6;shake=11;screenFlash=.22;addParticle(player.x,player.y,"#64eaff",23,5);sound(180,.18,"sawtooth",.06);updateHud();
+    if(lives<=0)gameOver();
+  }
+  function dropItem(x,y){
+    const kind=["weapon","shield","heal","bomb"][Math.floor(Math.random()*4)];
+    items.push({x,y,r:13,kind,vy:1.5,spin:0});
+  }
+  function collect(item){
+    if(item.kind==="weapon")weapon=Math.min(3,weapon+1);
+    else if(item.kind==="shield")player.shield=7;
+    else if(item.kind==="heal")lives=Math.min(3,lives+1);
+    else bombs=Math.min(5,bombs+1);
+    const color={weapon:"#71f5ff",shield:"#7ea8ff",heal:"#ff6f94",bomb:"#ffc95a"}[item.kind];
+    addParticle(item.x,item.y,color,13,3);sound(920,.12,"sine");updateHud();
+    ui.status.textContent={weapon:`武器升級：${["","雙發","三向散彈"][weapon-1]||"最高級"}`,shield:"護盾啟動！",heal:"生命恢復！",bomb:"炸彈 +1"}[item.kind];
+  }
+  function useBomb(){
+    if(state!=="running"||bombs<=0)return;
+    bombs--;enemyShots=[];bombRings.push({x:player.x,y:player.y,r:12,life:.65,max:.65});shake=15;screenFlash=.35;sound(120,.4,"sawtooth",.08);
+    for(const e of enemies){e.hp-=7;addParticle(e.x,e.y,"#ffd36a",5,3);if(e.hp<=0)killEnemy(e);}
+    if(boss){boss.hp-=260;addParticle(boss.x,boss.y,"#ffe477",26,5);if(boss.hp<=0)killBoss();}
+    updateHud();
+  }
+  function killEnemy(e){
+    const i=enemies.indexOf(e);if(i<0)return;enemies.splice(i,1);score+=e.score;addParticle(e.x,e.y,e.color,13,4);shake=Math.max(shake,2);
+    if(Math.random()<.14)dropItem(e.x,e.y);sound(240,.08,"triangle",.024);updateHud();
+  }
+  function killBoss(){
+    if(!boss)return;score+=1800+wave*100;addParticle(boss.x,boss.y,"#85fff0",65,7);boss=null;ui.bossbar.style.display="none";shake=18;screenFlash=.4;sound(75,.6,"sawtooth",.08);updateHud();
+  }
+  function update(dt){
+    const step=Math.min(dt*60,2);
+    starOffset=(starOffset+1.4*step)%H;
+    if(shake>0)shake=Math.max(0,shake-24*dt);
+    if(screenFlash>0)screenFlash=Math.max(0,screenFlash-dt);
+    if(player.invuln>0)player.invuln-=dt;if(player.shield>0)player.shield-=dt;
+    let dx=(keys.has("ArrowRight")||keys.has("d")||keys.has("D")?1:0)-(keys.has("ArrowLeft")||keys.has("a")||keys.has("A")?1:0);
+    let dy=(keys.has("ArrowDown")||keys.has("s")||keys.has("S")?1:0)-(keys.has("ArrowUp")||keys.has("w")||keys.has("W")?1:0);
+    if(player.targetX!==null){player.x+=(player.targetX-player.x)*Math.min(1,step*.45);player.y+=(player.targetY-player.y)*Math.min(1,step*.45);}
+    else {if(dx&&dy){dx*=.707;dy*=.707;}player.x+=dx*player.speed*step;player.y+=dy*player.speed*step;}
+    player.x=clamp(player.x,24,W-24);player.y=clamp(player.y,50,H-34);
+    player.cooldown-=dt;
+    if(player.cooldown<=0){firePlayer();player.cooldown=(keys.has(" ")||keys.has("j")||keys.has("J"))?.085:(weapon===3?.19:.15);}
+    if(wave%5===0&&bossSpawnTimer>0){bossSpawnTimer-=dt;if(bossSpawnTimer<=0)makeBoss();}
+    if(spawnLeft>0){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy();spawnLeft--;spawnTimer=Math.max(.36,.88-wave*.025);}}
+    if(!boss&&spawnLeft===0&&enemies.length===0){
+      betweenTimer+=dt;
+      if(betweenTimer>1.8){wave++;betweenTimer=0;beginWave();updateHud();}
+    }else betweenTimer=0;
+    for(const s of shots){s.x+=(s.vx||0)*step;s.y+=s.vy*step;}shots=shots.filter(s=>s.y>-20&&s.x>-20&&s.x<W+20);
+    for(const e of [...enemies]){
+      e.age+=dt;e.y+=e.vy*step;e.phase+=dt*2;
+      if(e.type==="saucer")e.x+=Math.sin(e.phase)*1.8*step;
+      if(e.type==="gunship"){e.x+=Math.sin(e.phase*.7)*e.vx*step;e.fire-=dt;if(e.fire<=0){shootEnemy(e);e.fire=rand(1.3,2.1);}}
+      e.x=clamp(e.x,28,W-28);
+      if(e.y>H+30){enemies.splice(enemies.indexOf(e),1);continue;}
+      if(Math.hypot(e.x-player.x,e.y-player.y)<e.r+player.r*.65){killEnemy(e);damagePlayer();}
+    }
+    if(boss){
+      boss.phase+=dt;boss.y+=(Math.min(115,boss.y+90)-boss.y)*Math.min(1,dt*1.6);boss.x+=boss.vx*step;
+      if(boss.x>W-100||boss.x<100)boss.vx*=-1;
+      boss.fire-=dt;
+      if(boss.fire<=0){for(let i=0;i<9;i++){const a=Math.PI*.22+i*(Math.PI*.56/8);enemyShots.push({x:boss.x,y:boss.y+40,vx:Math.cos(a)*3.1,vy:Math.sin(a)*3.1+1,r:6,color:"#ff67b4"});}boss.fire=.8; }
+      ui.bossFill.style.width=`${Math.max(0,boss.hp/boss.maxHp*100)}%`;
+      if(Math.hypot(boss.x-player.x,boss.y+15-player.y)<boss.r*.66+player.r)damagePlayer();
+    }
+    for(const s of shots){
+      for(const e of [...enemies])if(Math.hypot(s.x-e.x,s.y-e.y)<e.r+s.r){e.hp-=s.damage;s.y=-100;if(e.hp<=0)killEnemy(e);break;}
+      if(boss&&Math.hypot(s.x-boss.x,s.y-boss.y)<boss.r+s.r){boss.hp-=s.damage;s.y=-100;if(boss.hp<=0)killBoss();}
+    }
+    shots=shots.filter(s=>s.y>-50);
+    for(const b of enemyShots){b.x+=b.vx*step;b.y+=b.vy*step;if(Math.hypot(b.x-player.x,b.y-player.y)<b.r+player.r*.68){b.y=H+30;damagePlayer();}}
+    enemyShots=enemyShots.filter(b=>b.y<H+25&&b.x>-25&&b.x<W+25);
+    for(const item of items){item.y+=item.vy*step;item.spin+=dt*4;if(!item.collected&&Math.hypot(item.x-player.x,item.y-player.y)<item.r+player.r){item.collected=true;collect(item);}}
+    items=items.filter(i=>!i.collected&&i.y<H+20);
+    for(const p of particles){p.x+=p.vx*step;p.y+=p.vy*step;p.vx*=.98;p.vy*=.98;p.life-=dt;}
+    particles=particles.filter(p=>p.life>0);
+    for(const b of bombRings){b.r+=720*dt;b.life-=dt;}bombRings=bombRings.filter(b=>b.life>0);
+  }
+  function drawShip(){
+    ctx.save();ctx.translate(player.x,player.y);
+    if(player.invuln>0&&Math.floor(player.invuln*13)%2===0){ctx.globalAlpha=.35;}
+    const flame=rand(15,27);
+    ctx.fillStyle="#ff8b38";ctx.beginPath();ctx.moveTo(-8,14);ctx.lineTo(0,14+flame);ctx.lineTo(8,14);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#72f5ff";ctx.beginPath();ctx.moveTo(-4,14);ctx.lineTo(0,14+flame*.65);ctx.lineTo(4,14);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#36d6ea";ctx.strokeStyle="#c6ffff";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(19,15);ctx.lineTo(8,11);ctx.lineTo(0,16);ctx.lineTo(-8,11);ctx.lineTo(-19,15);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#f1b58b";ctx.beginPath();ctx.ellipse(0,-1,8,11,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#11152b";ctx.strokeStyle="#ffdf92";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-14,-8,12,8,3);ctx.roundRect(2,-8,12,8,3);ctx.moveTo(-2,-5);ctx.lineTo(2,-5);ctx.stroke();ctx.fill();
+    ctx.fillStyle="#fff";ctx.font="bold 7px system-ui";ctx.textAlign="center";ctx.fillText("傻強",0,8);
+    if(player.shield>0){ctx.strokeStyle=`rgba(103,173,255,${.6+Math.sin(performance.now()*.01)*.2})`;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,0,29,34,0,0,Math.PI*2);ctx.stroke();}
+    ctx.restore();
+  }
+  function drawEnemy(e){
+    ctx.save();ctx.translate(e.x,e.y);
+    if(e.type==="jelly"){
+      ctx.fillStyle=e.color;ctx.beginPath();ctx.moveTo(-e.r,-3);ctx.quadraticCurveTo(-e.r,-e.r,0,-e.r);ctx.quadraticCurveTo(e.r,-e.r,e.r,-3);ctx.quadraticCurveTo(e.r+3,8,e.r-3,13);ctx.lineTo(9,8);ctx.lineTo(0,14);ctx.lineTo(-9,8);ctx.lineTo(-e.r+3,13);ctx.quadraticCurveTo(-e.r-3,8,-e.r,-3);ctx.fill();
+      ctx.fillStyle="#143a45";ctx.beginPath();ctx.arc(-6,-2,2.2,0,7);ctx.arc(6,-2,2.2,0,7);ctx.fill();
+    }else if(e.type==="saucer"){
+      ctx.fillStyle="#8870d8";ctx.beginPath();ctx.ellipse(0,1,e.r,e.r*.53,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d0a6ff";ctx.beginPath();ctx.ellipse(0,-7,11,8,0,Math.PI,0);ctx.fill();ctx.fillStyle="#70faff";[-11,0,11].forEach(x=>{ctx.beginPath();ctx.arc(x,3,2,0,7);ctx.fill();});
+    }else{
+      ctx.fillStyle="#cd534f";ctx.beginPath();ctx.moveTo(0,-e.r);ctx.lineTo(e.r,0);ctx.lineTo(e.r*.7,e.r*.65);ctx.lineTo(0,e.r*.35);ctx.lineTo(-e.r*.7,e.r*.65);ctx.lineTo(-e.r,0);ctx.closePath();ctx.fill();ctx.fillStyle="#ffd36c";ctx.fillRect(-5,-6,10,9);
+    }
+    if(e.hp<e.maxHp){ctx.fillStyle="#371c35";ctx.fillRect(-e.r,-e.r-8,e.r*2,3);ctx.fillStyle="#79ffcf";ctx.fillRect(-e.r,-e.r-8,e.r*2*e.hp/e.maxHp,3);}
+    ctx.restore();
+  }
+  function drawBoss(){
+    if(!boss)return;ctx.save();ctx.translate(boss.x,boss.y);
+    ctx.fillStyle="#5c2c87";ctx.strokeStyle="#ff8bc8";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-boss.r,-8);ctx.quadraticCurveTo(-boss.r*1.1,-boss.r*.8,0,-boss.r*.78);ctx.quadraticCurveTo(boss.r*1.1,-boss.r*.8,boss.r,-8);ctx.quadraticCurveTo(boss.r*1.12,35,boss.r*.55,45);ctx.lineTo(25,34);ctx.lineTo(0,54);ctx.lineTo(-25,34);ctx.lineTo(-boss.r*.55,45);ctx.quadraticCurveTo(-boss.r*1.12,35,-boss.r,-8);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#7df7ff";ctx.beginPath();ctx.ellipse(0,-12,30,22,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#1d2852";ctx.beginPath();ctx.arc(-11,-13,4,0,7);ctx.arc(11,-13,4,0,7);ctx.fill();
+    ctx.fillStyle="#ffcf67";ctx.font="bold 14px system-ui";ctx.textAlign="center";ctx.fillText("啫喱母艦",0,25);ctx.restore();
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);const ox=shake?rand(-shake,shake):0,oy=shake?rand(-shake,shake):0;ctx.save();ctx.translate(ox,oy);
+    const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#080d29");bg.addColorStop(1,"#101a3c");ctx.fillStyle=bg;ctx.fillRect(-20,-20,W+40,H+40);
+    for(const s of stars){let y=(s.y+starOffset*s.s)%H;ctx.globalAlpha=s.a;ctx.fillStyle=s.r>1.6?"#a8ecff":"#fff";ctx.fillRect(s.x,y,s.r,s.r*2.2);}ctx.globalAlpha=1;
+    for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;
+    for(const s of shots){ctx.shadowBlur=12;ctx.shadowColor="#68faff";ctx.fillStyle="#caffff";ctx.fillRect(s.x-2,s.y-10,4,14);}ctx.shadowBlur=0;
+    for(const b of enemyShots){ctx.fillStyle=b.color;ctx.shadowBlur=10;ctx.shadowColor=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();}ctx.shadowBlur=0;
+    for(const e of enemies)drawEnemy(e);drawBoss();
+    const colors={weapon:"#73faff",shield:"#85a9ff",heal:"#ff7195",bomb:"#ffd16a"},icons={weapon:"W",shield:"S",heal:"+",bomb:"B"};
+    for(const i of items){ctx.save();ctx.translate(i.x,i.y);ctx.rotate(Math.sin(i.spin)*.14);ctx.fillStyle=colors[i.kind];ctx.shadowBlur=12;ctx.shadowColor=colors[i.kind];ctx.beginPath();ctx.arc(0,0,i.r,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle="#10152e";ctx.font="bold 15px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(icons[i.kind],0,1);ctx.restore();}
+    for(const b of bombRings){ctx.globalAlpha=b.life/b.max;ctx.strokeStyle="#ffe477";ctx.lineWidth=7*b.life/b.max;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.stroke();}ctx.globalAlpha=1;
+    drawShip();ctx.restore();
+    if(screenFlash>0){ctx.fillStyle=`rgba(150,225,255,${screenFlash*.42})`;ctx.fillRect(0,0,W,H);}
+  }
+  function frame(now){const dt=Math.min(.04,(now-lastTime)/1000||0);lastTime=now;if(state==="running")update(dt);draw();requestAnimationFrame(frame);}
+  function pointerPos(event){const r=canvas.getBoundingClientRect();return{x:(event.clientX-r.left)*W/r.width,y:(event.clientY-r.top)*H/r.height};}
+  canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);const p=pointerPos(e);player&&(player.targetX=p.x,player.targetY=p.y);});
+  canvas.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch"){const p=pointerPos(e);if(player){player.targetX=p.x;player.targetY=p.y;}}});
+  canvas.addEventListener("pointerup",()=>{if(player){player.targetX=null;player.targetY=null;}});
+  $("bombBtn").addEventListener("pointerdown",e=>{e.preventDefault();useBomb();});
+  ui.start.addEventListener("click",()=>{if(state==="paused"){pauseGame();}else startGame();});
+  $("soundBtn").addEventListener("click",()=>{muted=!muted;ui.sound.textContent=muted?"♫ 音效：關":"♫ 音效：開";if(!muted)sound(650,.08);});
+  window.addEventListener("keydown",e=>{
+    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
+    keys.add(e.key);
+    if(e.repeat)return;
+    if(e.key==="b"||e.key==="B")useBomb();
+    if(e.key==="p"||e.key==="P"){if(state==="running"||state==="paused")pauseGame();}
+    if(e.key==="r"||e.key==="R")startGame();
+    if(e.key==="m"||e.key==="M")$("soundBtn").click();
+    if((e.key==="Enter"||e.key===" ")&&(state==="ready"||state==="over"))startGame();
+  });
+  window.addEventListener("keyup",e=>keys.delete(e.key));
+  window.addEventListener("blur",()=>{keys.clear();if(state==="running")pauseGame();});
+  updateHud();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
