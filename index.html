@@ -201,6 +201,7 @@
     for(const b of bombRings){b.r+=720*dt;b.life-=dt;}bombRings=bombRings.filter(b=>b.life>0);
   }
   function drawShip(){
+    if(!player)return;
     ctx.save();ctx.translate(player.x,player.y);
     if(player.invuln>0&&Math.floor(player.invuln*13)%2===0){ctx.globalAlpha=.35;}
     const flame=rand(15,27);
@@ -266,7 +267,7 @@
   });
   window.addEventListener("keyup",e=>keys.delete(e.key));
   window.addEventListener("blur",()=>{keys.clear();if(state==="running")pauseGame();});
-  updateHud();requestAnimationFrame(frame);
+  reset();updateHud();requestAnimationFrame(frame);
 })();
 </script>
 </body>
